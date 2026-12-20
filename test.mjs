@@ -70,7 +70,7 @@ test("local ticks do not poll, manual refresh fetches, disposal rejects stale wo
 for(const dark of [true,false])test("Desktop commands, colors, routing and snapshots "+(dark?"dark":"light"),async()=>{
   let t=0,board,slot,open=false,routed={id:"a",serverId:"local",directory:"test"}
   let routeChange,job,eventCallback
-  const {snapshot:read,tool}=createWorkflow(async()=>{},()=>t),commands={}
+  const {snapshot:read,tool}=createWorkflow(async()=>{},()=>t,freshStore()),commands={}
   const mod={}
   const local=createRequire(new URL("./gui/init.js",import.meta.url))
   const ui={col:(_,x)=>x,row:(_,x)=>x,text:(text,style)=>({text,style}),hex:x=>x}
@@ -128,11 +128,12 @@ test("TUI uses nested feedback colors and theme-specific review hues",()=>{
 import {createWorkflow} from "./src/workflow.js"
 const sample={title:"Analysis",stages:[{id:"s1",name:"Read",status:"RUNNING"}]}
 const actor={sessionID:"first"}
-const makeLive=()=>createWorkflow(async()=>{},()=>1000)
+function freshStore(){return {live:new Map(),preview:new Set()}}
+const makeLive=()=>createWorkflow(async()=>{},()=>1000,freshStore())
 
 test("tool exposes the exact direct name and acknowledges accepted pushes",async()=>{
   const events=[]
-  const {tool}=createWorkflow(async sid=>events.push(sid))
+  const {tool}=createWorkflow(async sid=>events.push(sid),Date.now,freshStore())
   assert.equal(tool.name,"workflow_progress")
   assert.equal(tool.options.codemode,false)
   const result=await tool.execute(sample,actor)
@@ -142,7 +143,7 @@ test("tool exposes the exact direct name and acknowledges accepted pushes",async
 })
 test("invalid snapshots never overwrite accepted data or emit a change",async()=>{
   const events=[]
-  const {tool,snapshot}=createWorkflow(async sid=>events.push(sid))
+  const {tool,snapshot}=createWorkflow(async sid=>events.push(sid),Date.now,freshStore())
   await tool.execute(sample,actor)
   const invalid=[{title:" "},{stages:[]},{stages:null},{finish:{activeRemainingMin:-1}},
     {finish:{expectedFinish:12}},{sid:"other"},...[
@@ -215,4 +216,71 @@ test("server idle hint reaches combined plugins unless locally overridden",()=>{
   assert.equal(visible(board,config({})),true)
   assert.equal(visible(board,config({idle:"hidden"})),false)
   assert.equal(visible(board,config({idle:"title"})),true)
+})
+
+test("independent module loads share live pushes, replacement and demo preview",async t=>{
+  const key=Symbol.for("opencode-workflow-progress.store.v1")
+  const previous=globalThis[key]
+  delete globalThis[key]
+  t.after(()=>{if(previous===undefined) delete globalThis[key];else globalThis[key]=previous})
+  const other=await import("./src/workflow.js?rpc")
+  assert.notEqual(other.createWorkflow,createWorkflow)
+  const rpc=other.createWorkflow(async()=>{})
+  const sid="cross-instance"
+  const observed=[]
+  const writer=createWorkflow(async id=>observed.push((await rpc.snapshot({sid:id})).workflow))
+  await writer.tool.execute(sample,{sessionID:sid})
+  assert.deepEqual(observed,[sample])
+  assert.equal((await rpc.snapshot({sid:"unrelated"})).workflow,undefined)
+  await rpc.snapshot({sid,action:"demo"})
+  const reload=(await import("./src/workflow.js?reload")).createWorkflow(async()=>{})
+  assert.equal(model(await reload.snapshot({sid}),Date.now()).rows.length,5)
+  const next={title:"Updated",stages:[{id:"new",name:"Verify",status:"DONE"}]}
+  await writer.tool.execute(next,{sessionID:sid})
+  assert.deepEqual(observed,[sample,next])
+  assert.deepEqual((await reload.snapshot({sid})).workflow,next)
+})
+
+test("missing live data warns once per board, retries and recovers without an idle banner",async()=>{
+  const options=config({})
+  let pending,board,timer,error=false
+  const idle={now:0,start:null,resume:null}
+  let state=idle
+  const client=connect(options,{
+    now:()=>0,paint:b=>{board=b},run:f=>{pending=f()},
+    read:async()=>{if(error) throw Error("offline");return state},
+    after:(seconds,run)=>{timer={seconds,run};return ()=>{timer=null}}
+  })
+  await pending
+  assert.equal(visible(board,options),false)
+  client.notify(true)
+  await pending
+  for(const fail of [false,true]){
+    assert.equal(visible(board,options),true)
+    assert.equal(layout(board,options,60).length,1)
+    assert.match(layout(board,options,60)[0][0].text,/retrying/)
+    assert.equal(timer.seconds,5)
+    error=fail
+    timer.run()
+    await pending
+  }
+  assert.equal(board.diagnostic,true)
+  error=false
+  state={...idle,workflow:sample}
+  timer.run()
+  await pending
+  assert.equal(board.live,true)
+  assert.equal(timer.seconds,120)
+  client.close()
+})
+test("short live statuses preserve task names and long labels fit",()=>{
+  const opts=config({})
+  const draw=(status,options=opts)=>layout(model({workflow:{title:"Test",stages:[
+    {id:"a",name:"Investigate inputs",status}
+  ]}},0),options,58)[2]
+  assert.equal(draw("DONE")[0].text.trim(),"Investigate inputs")
+  assert.equal(draw("DONE")[2].text.length,7)
+  assert.equal(draw("DONE_WITH_CONCERNS")[2].text.trim(),"DONE_WITH_CONCERNS")
+  assert.equal(draw("DONE",config({widths:{status:14}}))[2].text.length,15)
+  assert.equal(draw("RUNNING")[2].text.length,8)
 })

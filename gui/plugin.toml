@@ -1,5 +1,5 @@
 id = "workflow-progress"
 name = "Workflow Progress"
-version = "0.5.1"
+version = "0.5.2"
 contract = "1.22"
 capabilities = ["windows", "server-rpc"]

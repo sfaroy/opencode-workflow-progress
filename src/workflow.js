@@ -38,10 +38,13 @@ function validate(schema,value,path) {
   }
 }
 
-export function createWorkflow(changed,clock=Date.now) {
-  const demo=makeReader(clock)
-  const live=new Map()
-  const preview=new Set()
+// Tool and RPC registrations can belong to different plugin loads in one runtime.
+const storeKey=Symbol.for("opencode-workflow-progress.store.v1")
+export function createWorkflow(changed,clock=Date.now,store) {
+  const shared=store ?? (globalThis[storeKey] ??= {live:new Map(),preview:new Set()})
+  const {live,preview}=shared
+  // Keep the demo timestamps and preview flag together across hot reloads.
+  const demo=makeReader(clock,shared.demos ??= new Map())
   const tool={
     name:"workflow_progress",
     options:{codemode:false},
@@ -54,7 +57,7 @@ export function createWorkflow(changed,clock=Date.now) {
       const state=JSON.parse(JSON.stringify(input))
       live.set(sessionID,state)
       preview.delete(sessionID)
-      await changed(sessionID)
+      await changed(sessionID,true)
       const output={ok:true,stages:state.stages.length}
       return {output,content:JSON.stringify(output)}
     }

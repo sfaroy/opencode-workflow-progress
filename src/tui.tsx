@@ -36,7 +36,7 @@ export default Plugin.define({
           after:(seconds,f)=>{const t=setTimeout(f,Math.max(20,seconds*1000));return ()=>clearTimeout(t)}
         })
         send=client.request
-        const off=api.events.on("changed",event=>{if(event.data.sid===sid)client.request()})
+        const off=api.events.on("changed",event=>{if(event.data.sid===sid)client.notify(event.data.live)})
         onCleanup(()=>{off();client.close()})
       })
       const color=status=>statusColor(ctx.theme,ctx.themeMode==="dark",status)

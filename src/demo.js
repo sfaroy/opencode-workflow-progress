@@ -1,5 +1,4 @@
-export function makeReader(clock=Date.now) {
-  const sessions=new Map()
+export function makeReader(clock=Date.now,sessions=new Map()) {
   return ({sid,action})=>{
     const now=clock()
     if(action==="reset") sessions.delete(sid)

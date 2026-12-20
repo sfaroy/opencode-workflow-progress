@@ -2,6 +2,11 @@ const {model} = require("./model.js")
 // Clock and timer adapters keep native and terminal refresh behavior identical.
 function connect(options,host) {
   let active=true,busy=false,stopDraw,stopSync
+  let expectLive=false
+  function notify(live) {
+    if(live) expectLive=true
+    request()
+  }
   const queue=[]
   function request(action) {
     if(!active) return
@@ -20,6 +25,8 @@ function connect(options,host) {
       function paint() {
         if(!active) return
         const board=model(state,host.now()+offset)
+        if(board.live) expectLive=true
+        if(expectLive && !board.rows.length) throw Error("Missing live snapshot")
         host.paint(board)
         if(state.start!==null && board.total!==0) {
           const tick=options.demoTick || options.tick
@@ -31,7 +38,7 @@ function connect(options,host) {
     } catch {
       if(!active) return
       if(stopDraw) stopDraw()
-      host.paint({title:"Workflow Progress unavailable | retrying",rows:[]})
+      host.paint({title:"Workflow Progress unavailable — retrying",rows:[],diagnostic:expectLive})
       stopSync=host.after(5,()=>{stopSync=null;request()})
     } finally {
       busy=false
@@ -39,7 +46,7 @@ function connect(options,host) {
     }
   }
   request()
-  return {request,close(){
+  return {request,notify,close(){
     active=false
     queue.length=0
     if(stopDraw) stopDraw()

@@ -19,8 +19,9 @@ function config(input, profile) {
       width:Number.isInteger(width) && width>= (id==="status"?10:5) && width<=60?width:d[2]})
   }
   if (!columns.length) return config(Object.assign({},o,{columns:null,profiles:null}),profile)
+  const statusMin=o.widths && o.widths.status
   const idle=o.idle==="title"?"title":"hidden"
-  return {columns,idle,idleConfigured:o.idle==="title"||o.idle==="hidden",tick:valid(o.refreshSeconds)?o.refreshSeconds:60,
+  return {columns,statusMin:Number.isInteger(statusMin) && statusMin>=10 && statusMin<=60?statusMin:0,idle,idleConfigured:o.idle==="title"||o.idle==="hidden",tick:valid(o.refreshSeconds)?o.refreshSeconds:60,
     sync:valid(o.syncSeconds)?o.syncSeconds:120,
     demoTick:valid(o.demoRefreshSeconds)?o.demoRefreshSeconds:valid(o.refreshSeconds)?o.refreshSeconds:1,
     panel:["strip","window","both"].includes(o.panel)?o.panel:"strip"}
@@ -94,12 +95,19 @@ function model(state,now) {
   return {title:"Demo | "+title,rows,total:remaining(rows),next:waiting||!boundary?null:boundary-t}
 }
 function visible(board,options) {
-  return board.rows.length>0 || (Boolean(board.idle) && (options.idle==="title" || (!options.idleConfigured && Boolean(board.hint))))
+  return Boolean(board.diagnostic) || board.rows.length>0 || (Boolean(board.idle) && (options.idle==="title" || (!options.idleConfigured && Boolean(board.hint))))
 }
 function layout(board,options,width) {
   const cols=options.columns.map(c=>Object.assign({},c))
   const status=cols.find(c=>c.id==="status")
-  if(board.live && status) status.width=Math.max(status.width,18)
+  if(board.diagnostic) {
+    const label=width>=board.title.length?board.title:"Unavailable — retrying"
+    return [[{text:label.slice(0,Math.max(1,width)),status:"Waiting"}]]
+  }
+  if(board.live && status) {
+    const longest=board.rows.reduce((n,row)=>Math.max(n,row.status.length),status.label.length)
+    status.width=Math.max(options.statusMin || 0,Math.min(18,longest))
+  }
   let extra=cols.reduce((n,c)=>n+c.width+1,0)-width
   for (const id of ["step","name","elapsed","eta"]) {
     const c=cols.find(x=>x.id===id)
@@ -130,6 +138,11 @@ export {config,remaining,minutes,model,layout,visible}
 // Clock and timer adapters keep native and terminal refresh behavior identical.
 function connect(options,host) {
   let active=true,busy=false,stopDraw,stopSync
+  let expectLive=false
+  function notify(live) {
+    if(live) expectLive=true
+    request()
+  }
   const queue=[]
   function request(action) {
     if(!active) return
@@ -148,6 +161,8 @@ function connect(options,host) {
       function paint() {
         if(!active) return
         const board=model(state,host.now()+offset)
+        if(board.live) expectLive=true
+        if(expectLive && !board.rows.length) throw Error("Missing live snapshot")
         host.paint(board)
         if(state.start!==null && board.total!==0) {
           const tick=options.demoTick || options.tick
@@ -159,7 +174,7 @@ function connect(options,host) {
     } catch {
       if(!active) return
       if(stopDraw) stopDraw()
-      host.paint({title:"Workflow Progress unavailable | retrying",rows:[]})
+      host.paint({title:"Workflow Progress unavailable — retrying",rows:[],diagnostic:expectLive})
       stopSync=host.after(5,()=>{stopSync=null;request()})
     } finally {
       busy=false
@@ -167,7 +182,7 @@ function connect(options,host) {
     }
   }
   request()
-  return {request,close(){
+  return {request,notify,close(){
     active=false
     queue.length=0
     if(stopDraw) stopDraw()

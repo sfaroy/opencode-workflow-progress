@@ -1,6 +1,6 @@
 # OpenCode Workflow Progress
 
-Workflow Progress v0.5.1 displays live agent-reported stages above the OpenCode TUI composer or in a Desktop strip and movable window. A separate demo lets you try the interface without a model.
+Workflow Progress v0.5.2 displays live agent-reported stages above the OpenCode TUI composer or in a Desktop strip and movable window. A separate demo lets you try the interface without a model.
 
 ## Install or upgrade
 
@@ -42,8 +42,10 @@ Expect `{"ok":true,"stages":2}`. Ask the agent to send another complete snapshot
 - Every successful push replaces the invoking session's entire board. Send from the orchestrator to show subagent work in the parent session. A child calling directly updates its own session.
 - Supply a nonblank title and at least one stage with nonblank id, name and an exact [status value](docs/COMPATIBILITY.md#contract-v1). All minute fields are optional nonnegative numbers.
 - Current step shows notes, then workers as a fallback. Elapsed and ETA show elapsedMin and remainsMin. The tool stores expectedMin. Total and finish time come directly from finish. Missing total displays Unknown.
-- The skill owns timing, dependencies, retries and completion. Only a new push changes live values. The latest snapshot survives completion and switching sessions until the server or plugin restarts.
+- The skill owns timing, dependencies, retries and completion. Only a new push changes live values. The latest snapshot survives completion, session switches and module reloads within the same JavaScript runtime. Restarting the server clears it.
 - A demo temporarily covers the board. Resetting the demo reveals the last live snapshot. A new push also returns to live mode.
+
+After a live push, a failed or unexpectedly empty snapshot shows one warning line and retries every five seconds. A successful read restores the board. Idle sessions stay hidden by default.
 
 ## Try the demo
 
@@ -58,7 +60,7 @@ Choose a recognized command from slash completion or search for Workflow Progres
 
 Desktop also has **Toggle window** and **Toggle strip** in the palette. Compare both views, move the window, and type an unsent draft during the wait. Check that the draft and cursor stay intact. Switch to a second session and check that it starts idle.
 
-Scope lasts 5 seconds. Analysis and risk assessment then run in parallel for 5 and 4 seconds. At 10 seconds the demo waits indefinitely. Continue starts 10 seconds of verification and 5 seconds of integration review. Completion stays visible until reset. State is in memory and resets on server reload.
+Scope lasts 5 seconds. Analysis and risk assessment then run in parallel for 5 and 4 seconds. At 10 seconds the demo waits indefinitely. Continue starts 10 seconds of verification and 5 seconds of integration review. Completion stays visible until reset. State is in memory and resets on server restart.
 
 ## Reading the demo table
 
@@ -93,7 +95,7 @@ Use the object form of the plugin entry. Substitute your own path. This example 
 }
 ```
 
-- List only visible columns in display order. Invalid or duplicate IDs are ignored. Empty selections restore defaults. Widths are 5–60 characters, minimum 10 for demo status and 18 for live status. Narrow displays shrink columns, then drop step, elapsed, ETA and name as needed.
+- List only visible columns in display order. Invalid or duplicate IDs are ignored. Empty selections restore defaults. Widths are 5–60 characters, minimum 10 for an explicit status width. Live status automatically fits the header and longest active label up to 18 characters. An explicit width sets a minimum. Narrow displays shrink columns, then drop step, elapsed, ETA and name as needed.
 - A selected profile replaces top-level options by key, including entire width and label maps. Select profiles manually via configuration.
 - `"idle": "hidden"` (default) removes the entire idle board from the TUI and Desktop strip. Set `"idle": "title"` to show the demo hint. Commands remain available either way. The separate Desktop window is unaffected.
 - Desktop panel choices are strip (default), window or both. TUI uses the composer slot. Reload after changing the config.

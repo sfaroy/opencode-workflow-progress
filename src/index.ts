@@ -5,7 +5,7 @@ import { createWorkflow } from "./workflow.js"
 export default Plugin.define({
   id:"workflow-progress",
   async setup(ctx) {
-    const workflow=createWorkflow(sid=>rpc.events.emit("changed",{sid}))
+    const workflow=createWorkflow((sid,live=false)=>rpc.events.emit("changed",{sid,live}))
     const rpc=await ctx.rpc.register(Progress,{snapshot:async input=>{
       const state=await workflow.snapshot(input)
       return ctx.options.idle==="title"?{...state,idle:"title"}:state

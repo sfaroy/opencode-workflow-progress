@@ -62,7 +62,7 @@ module.exports=plugin.defineWindow(ctx=>{
   sessions.RoutedChanged.Connect(route)
   server.OnEvent("rpc.workflow-progress.changed").Connect(event=>{
     const s=sessions.Routed()
-    if(client && s && event.data && event.data.sid===s.id) client.request()
+    if(client && s && event.data && event.data.sid===s.id) client.notify(event.data.live)
   })
   server.Connected.Connect(connected=>{if(connected && client)client.request()})
   for(const label of ["Demo","Continue","Refresh","Reset"]) {
