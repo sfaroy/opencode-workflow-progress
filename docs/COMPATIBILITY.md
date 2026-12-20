@@ -1,3 +1,7 @@
+# Baseline verification history
+
+This document records the v0.3 prototype. See the [current guide](../README.md) for v0.4 names, configuration and testing.
+
 # Version-specific compatibility and test record
 
 ## Source inspection

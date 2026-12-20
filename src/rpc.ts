@@ -1,13 +1,11 @@
 import { Rpc } from "@opencode/plugin"
-export const Lab = Rpc.define({
-  id: "workflowlab",
-  methods: {
-    snapshot: {
-      input: {type:"object", properties:{action:{type:"string",enum:["start","continue","reset","refresh"]},sid:{type:"string",minLength:1,maxLength:256}},
-        required:["sid"],additionalProperties:false},
-      output: {type:"object",properties:{lines:{type:"array",items:{type:"string"}}},
-        required:["lines"],additionalProperties:false}
-    }
-  },
-  events: {}
+const sid = {type:"string",minLength:1,maxLength:256} as const
+const timestamp = {anyOf:[{type:"number"},{type:"null"}]} as const
+export const Progress = Rpc.define({
+  id:"workflow-progress",
+  methods:{snapshot:{
+    input:{type:"object",properties:{sid,action:{type:"string",enum:["demo","continue","reset","refresh"]}},required:["sid"],additionalProperties:false},
+    output:{type:"object",properties:{now:{type:"number"},start:timestamp,resume:timestamp},required:["now","start","resume"],additionalProperties:false}
+  }},
+  events:{changed:{schema:{type:"object",properties:{sid},required:["sid"]}}}
 })

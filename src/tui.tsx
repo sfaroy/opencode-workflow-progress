@@ -1,58 +1,50 @@
 /** @jsxImportSource @opentui/solid */
 import { Plugin } from "@opencode/plugin/tui"
 import { createEffect, createSignal, onCleanup, For } from "solid-js"
-import { Lab } from "./rpc.ts"
+import { useTerminalDimensions } from "@opentui/solid"
+import { Progress } from "./rpc.ts"
+import * as model from "./shared.js"
+import { statusColor } from "./colors.js"
+
 export default Plugin.define({
-  id: "workflowlab.cli",
+  id:"workflow-progress.cli",
   setup(ctx) {
-    const api = ctx.client.rpc(Lab)
-    const actions = ["Start","Continue","Refresh","Reset"]
-    function Board(props: {sid:string}) {
-      const [lines,setLines] = createSignal(["LAB loading"])
-      let send = (_action:string) => {}
-      // Slot instances can coexist; only the active session owns these commands.
-      ctx.keymap.layer(() => ({
+    const api=ctx.client.rpc(Progress)
+    const settings=model.config(ctx.options,ctx.options.profile||"demo")
+    function Board(props:{sid:string}) {
+      const dimensions=useTerminalDimensions()
+      const [board,paint]=createSignal({title:"Workflow Progress",rows:[]})
+      let send=(_action:string)=>{}
+      ctx.keymap.layer(()=>({
         mode:"global",
-        enabled:()=> {
+        enabled:()=>{
           const route=ctx.ui.router.current()
           return route.type==="session" && route.sessionID===props.sid
         },
-        commands:actions.map(label=>({
-          id:"workflowlab."+props.sid+"."+label.toLowerCase(),title:"Workflow Lab: "+label,
-          palette:true,slash:{name:"lab-"+label.toLowerCase()},
+        commands:["Demo","Continue","Refresh","Reset"].map(label=>({
+          id:"progress."+props.sid+"."+label.toLowerCase(),title:"Workflow Progress: "+label,
+          palette:true,slash:{name:"progress-"+label.toLowerCase()},
           run:()=>send(label.toLowerCase())
         }))
       }))
-      createEffect(() => {
-        const sid = props.sid
-        let active = true, busy=false
-        const queue:string[]=[]
-        let timer: ReturnType<typeof setTimeout> | undefined
-        setLines(["LAB loading"])
-        send = action=>{if(active){queue.push(action);void tick()}}
-        async function tick() {
-          if(!active || busy) return
-          busy=true
-          clearTimeout(timer)
-          const action=queue.shift()
-          try {
-            const data = await api.snapshot(action ? {sid,action} : {sid})
-            if (active) setLines(data.lines)
-          } catch (error) {
-            if (active) setLines(["LAB RPC unavailable: "+String(error).slice(0,120)])
-          } finally {
-            busy=false
-            if (active) timer = setTimeout(()=>void tick(),queue.length?0:1000)
-          }
-        }
-        void tick()
-        onCleanup(() => {active=false;queue.length=0;clearTimeout(timer)})
+      createEffect(()=>{
+        const sid=props.sid
+        const client=model.connect(settings,{
+          read:action=>api.snapshot(action?{sid,action}:{sid}),
+          now:Date.now,paint,run:f=>void f(),
+          after:(seconds,f)=>{const t=setTimeout(f,Math.max(20,seconds*1000));return ()=>clearTimeout(t)}
+        })
+        send=client.request
+        const off=api.events.on("changed",event=>{if(event.data.sid===sid)client.request()})
+        onCleanup(()=>{off();client.close()})
       })
+      const color=status=>statusColor(ctx.theme,ctx.themeMode==="dark",status)
       return <box flexDirection="column" flexShrink={0}>
-        <For each={lines()}>{line=><text>{line}</text>}</For>
+        <For each={model.layout(board(),settings,dimensions().width-(dimensions().width>=120?45:9))}>
+          {line=><text><For each={line}>{cell=><span fg={color(cell.status)}>{cell.text}</span>}</For></text>}
+        </For>
       </box>
     }
-    return ctx.ui.slot({append:"session.composer.top",
-      render: props => <Board sid={props.sessionID}/>})
+    return ctx.ui.slot({append:"session.composer.top",render:props=><Board sid={props.sessionID}/>})
   }
 })

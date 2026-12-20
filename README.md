@@ -1,27 +1,18 @@
 # OpenCode Workflow Progress
 
-A prototype OpenCode plugin for real-time workflow progress tracking in Desktop and TUI. The current v0.3 baseline runs an interactive simulation so the display, refresh and user interaction can be tested independently of LLM inference.
+Workflow Progress v0.4 displays a simulated workflow above the OpenCode TUI prompt or in a Desktop strip and movable window. You can keep typing while the table updates. This release covers the demo and display layer. [Issue #5](https://github.com/sfaroy/opencode-workflow-progress/issues/5) tracks future integration with real workflows.
 
-## Compatibility
+## Install or upgrade
 
-- Linux TUI 2.5.1: full simulated flow verified in the actual TUI.
-- Windows Desktop with bundled engine 2.6.5: basic start, continue and reset commands verified by the repository owner. The engine's GUI discovery and RPC interface were also tested.
-- Native Desktop GUI extensions rely on the upstream Rune plugin contract 1.22.
-
-See [compatibility and verification details](docs/COMPATIBILITY.md).
-
-## Installation
-
-Clone this repository to an appropriate user-owned directory, or download and extract its source archive.
+Clone the repository and use its absolute directory as the plugin path.
 
 ```sh
 git clone https://github.com/sfaroy/opencode-workflow-progress.git
 cd opencode-workflow-progress
+opencode debug paths
 ```
 
-Find the active OpenCode configuration directory using `opencode debug paths`. Edit the existing global `opencode.json` or `opencode.jsonc` and add the absolute repository directory to the `plugins` array. Preserve other entries and remove any old Workflow Lab entry to avoid duplicate IDs.
-
-Linux example:
+For an existing clone, use `git pull --ff-only` with a clean working tree. No build or npm installation is needed. In the active global opencode.json or opencode.jsonc, preserve other plugins and add one entry pointing to the directory containing package.json. Replace any old Workflow Lab entry. The new plugin ID is `workflow-progress`. The old /lab-* commands have been retired.
 
 ```json
 {
@@ -29,44 +20,70 @@ Linux example:
 }
 ```
 
-Windows example:
+On Windows use a path such as `C:/Users/user/opencode-workflow-progress`. Restart the local Desktop app and approve the renamed plugin after reviewing its windows and server-rpc permissions. On Linux try `opencode --standalone`. Open an existing session. The board is absent from the home screen.
+
+## Try the demo
+
+Choose a recognized command from slash completion or search for Workflow Progress in the command palette.
+
+| Command | Effect |
+|---|---|
+| /progress-demo | Start this session's demo. Repeating it preserves progress |
+| /progress-refresh | Fetch a fresh snapshot without resuming |
+| /progress-continue | Release the manual wait after 10 seconds |
+| /progress-reset | Clear this session and return to idle |
+
+Desktop also has **Toggle window** and **Toggle strip** in the palette. Compare both views, move the window, and type an unsent draft during the wait. Check that the draft and cursor stay intact. Switch to a second session and check that it starts idle.
+
+Scope lasts 5 seconds. Analysis and risk assessment then run in parallel for 5 and 4 seconds. At 10 seconds the demo waits indefinitely. Continue starts 10 seconds of verification and 5 seconds of integration review. Completion stays visible until reset. State is in memory and resets on server reload.
+
+## Reading the table
+
+Task name, elapsed minutes, status, current step and ETA in minutes are visible by default. A dash means no value is available. Elapsed time excludes the approval wait. ETA is remaining work for that row, excluding dependency delays. Completed work has zero ETA.
+
+**Total est. remaining** uses the longest dependency path, assuming sufficient workers. The demo begins at 25 seconds (0.42 min), including parallel work. Waiting, failure, missing estimates, expired estimates on unfinished tasks, missing dependencies or cycles make the total unknown. Reviewing counts as active work with an estimate. The demo has no forced failure. Status labels remain visible with theme-aware colors.
+
+## Customize
+
+Use the object form of the plugin entry. Substitute your own path. This example selects a named layout for the current installation.
 
 ```json
 {
-  "plugins": ["C:/Users/user/opencode-workflow-progress"]
+  "plugins": [{
+    "package": "/home/user/opencode-workflow-progress",
+    "options": {
+      "columns": ["name", "elapsed", "status", "step", "eta"],
+      "widths": {"name": 20, "step": 25},
+      "labels": {"step": "Current step"},
+      "panel": "strip",
+      "refreshSeconds": 60,
+      "demoRefreshSeconds": 1,
+      "syncSeconds": 120,
+      "profile": "demo",
+      "profiles": {
+        "compact": {"columns": ["name", "status", "eta"]},
+        "demo": {"labels": {"name": "Task name"}}
+      }
+    }
+  }]
 }
 ```
 
-No npm installation or build is required. OpenCode supplies the runtime SDK. On Linux, restart using `opencode --standalone` in a test project. On Desktop, fully restart the app, open the local server and approve the plugin's `windows` and `server-rpc` capabilities after reviewing the source. Open an existing test session.
+- List only visible columns in display order. Invalid or duplicate IDs are ignored. Empty selections restore defaults. Widths are 5–60 characters, minimum 10 for status. Narrow displays shrink columns, then drop step, elapsed, ETA and name as needed.
+- A selected profile replaces top-level options by key, including entire width and label maps. Select profiles manually via configuration. Automatic skill selection belongs to #5.
+- Desktop panel choices are strip (default), window or both. TUI uses the composer slot. Reload after changing the config.
+- The normal local display interval defaults to 60 seconds. The accelerated demo defaults to 1 second unless refreshSeconds is explicitly set. demoRefreshSeconds takes precedence. State boundaries can repaint sooner. syncSeconds controls fallback RPC reads, default 120 seconds. All intervals accept integer seconds from 1 through 3600.
+- The plugin takes a snapshot when mounted, responds to RPC change events and commands, and retries errors after 5 seconds. Desktop also resyncs on reconnect. TUI uses the fallback snapshot to recover missed events. Periodic display updates use local time without sending prompts or calling a model.
 
-## Interactive test
+## Verification and development
 
-The TUI shows the table above the input composer. Desktop shows a wide bottom strip and offers an auxiliary window. Use the palette or the recognized slash completions.
+The demo flow passed on Linux OpenCode TUI 2.5.1 before a color fix. Final TUI colors have offline tests only. The 2.6.5 engine was checked on Linux for RPC and Desktop manifest discovery. Desktop rendering and commands are covered by mocked tests. Native Windows v0.4 still needs a manual check. [Earlier compatibility notes](docs/COMPATIBILITY.md) describe v0.3.
 
-| Command | Action |
-|---|---|
-| /lab-start | Start the simulation |
-| /lab-refresh | Refresh the displayed snapshot |
-| /lab-continue | Resume from the waiting state |
-| /lab-reset | Reset the simulation for this session |
-
-The Desktop palette also offers **Workflow Lab: Toggle window** and **Workflow Lab: Toggle strip**.
-
-The simulation runs for 10 seconds, waits indefinitely for Continue, then finishes after another 15 seconds of active work. During the wait, the elapsed active time stays fixed and the refresh counter increases approximately once per second. Verify that the prompt remains usable. Try switching between sessions to confirm their states are separate. The simulated data is held in memory and resets on server or plugin restart.
-
-No skills, agents or models are invoked by the simulation. UI refreshes use RPC to the local OpenCode server. See the compatibility notes for remaining test cases and version-specific API sources.
-
-## Development
-
-Node 22 or later is sufficient to run the unit tests.
+Use Node 22+ for tests. Edit the shared logic in gui/model.js and gui/controller.js, then run `node generate.mjs` to update the TUI ES module. The generated file ships in the repository because Desktop uses CommonJS and the TUI loader needs ES modules.
 
 ```sh
+node generate.mjs --check
 node --test test.mjs
 ```
 
-- `src/` contains the shared server simulation, RPC and TUI adapter.
-- `gui/` contains the experimental Desktop adapter and manifest.
-- `test.mjs` covers state transitions and mocked GUI behavior.
-- `docs/COMPATIBILITY.md` records tested versions and API references.
-
-The next iteration is tracked in GitHub Issues. The repository currently preserves the validated interactive prototype and does not yet integrate real agent workflows.
+To uninstall, remove the plugin entry and restart OpenCode.
