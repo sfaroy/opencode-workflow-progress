@@ -6,7 +6,10 @@ export default Plugin.define({
   id:"workflow-progress",
   async setup(ctx) {
     const workflow=createWorkflow(sid=>rpc.events.emit("changed",{sid}))
-    const rpc=await ctx.rpc.register(Progress,{snapshot:workflow.snapshot})
+    const rpc=await ctx.rpc.register(Progress,{snapshot:async input=>{
+      const state=await workflow.snapshot(input)
+      return ctx.options.idle==="title"?{...state,idle:"title"}:state
+    }})
     try {
       const tools=await ctx.tool.transform(editor=>editor.add(workflow.tool))
       return async ()=>{try {await tools.dispose()} finally {await rpc.dispose()}}

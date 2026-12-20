@@ -1,6 +1,6 @@
 # OpenCode Workflow Progress
 
-Workflow Progress v0.5.0 displays live agent-reported stages above the OpenCode TUI composer or in a Desktop strip and movable window. A separate demo lets you try the interface without a model.
+Workflow Progress v0.5.1 displays live agent-reported stages above the OpenCode TUI composer or in a Desktop strip and movable window. A separate demo lets you try the interface without a model.
 
 ## Install or upgrade
 
@@ -79,6 +79,7 @@ Use the object form of the plugin entry. Substitute your own path. This example 
       "widths": {"name": 20, "step": 25},
       "labels": {"step": "Current step"},
       "panel": "strip",
+      "idle": "hidden",
       "refreshSeconds": 60,
       "demoRefreshSeconds": 1,
       "syncSeconds": 120,
@@ -94,6 +95,7 @@ Use the object form of the plugin entry. Substitute your own path. This example 
 
 - List only visible columns in display order. Invalid or duplicate IDs are ignored. Empty selections restore defaults. Widths are 5–60 characters, minimum 10 for demo status and 18 for live status. Narrow displays shrink columns, then drop step, elapsed, ETA and name as needed.
 - A selected profile replaces top-level options by key, including entire width and label maps. Select profiles manually via configuration.
+- `"idle": "hidden"` (default) removes the entire idle board from the TUI and Desktop strip. Set `"idle": "title"` to show the demo hint. Commands remain available either way. The separate Desktop window is unaffected.
 - Desktop panel choices are strip (default), window or both. TUI uses the composer slot. Reload after changing the config.
 - The normal local display interval defaults to 60 seconds. The accelerated demo defaults to 1 second unless refreshSeconds is explicitly set. demoRefreshSeconds takes precedence. State boundaries can repaint sooner. syncSeconds controls fallback RPC reads, default 120 seconds. All intervals accept integer seconds from 1 through 3600.
 - The plugin takes a snapshot when mounted, responds to RPC change events and commands, and retries errors after 5 seconds. Desktop also resyncs on reconnect. TUI uses the fallback snapshot to recover missed events. Periodic display updates use local time without sending prompts or calling a model.

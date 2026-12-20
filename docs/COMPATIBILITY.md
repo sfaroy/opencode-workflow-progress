@@ -1,3 +1,7 @@
+# Workflow Progress v0.5.1
+
+Linux TUI 2.5.1 passed the idle, demo and reset checks with both the hidden default and the opt-in title. Set `idle` in the plugin options in opencode.json. The server forwards the title preference because a combined plugin may receive empty TUI options.
+
 # Workflow Progress v0.5.0
 
 ## Contract v1

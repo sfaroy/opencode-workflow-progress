@@ -197,3 +197,22 @@ test("live totals and row minutes come only from the agent and honor column orde
   delete workflow.finish
   assert.match(draw().at(-1)[0].text,/Unknown/)
 })
+
+import {visible} from "./src/shared.js"
+test("idle board is hidden by default and the title can be enabled per profile",()=>{
+  const idle=model({start:null},0)
+  const hint=config({profiles:{show:{idle:"title"}}},"show")
+  assert.equal(visible(idle,config({})),false)
+  assert.equal(visible(idle,config({idle:"invalid"})),false)
+  assert.equal(visible(idle,hint),true)
+  assert.match(idle.title,/progress-demo/)
+  assert.equal(visible({rows:[],title:""},hint),false)
+  assert.equal(visible(model({start:0},0),config({})),true)
+  assert.equal(visible(model({workflow:sample},0),config({})),true)
+})
+test("server idle hint reaches combined plugins unless locally overridden",()=>{
+  const board=model({start:null,idle:"title"},0)
+  assert.equal(visible(board,config({})),true)
+  assert.equal(visible(board,config({idle:"hidden"})),false)
+  assert.equal(visible(board,config({idle:"title"})),true)
+})

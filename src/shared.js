@@ -19,7 +19,8 @@ function config(input, profile) {
       width:Number.isInteger(width) && width>= (id==="status"?10:5) && width<=60?width:d[2]})
   }
   if (!columns.length) return config(Object.assign({},o,{columns:null,profiles:null}),profile)
-  return {columns,tick:valid(o.refreshSeconds)?o.refreshSeconds:60,
+  const idle=o.idle==="title"?"title":"hidden"
+  return {columns,idle,idleConfigured:o.idle==="title"||o.idle==="hidden",tick:valid(o.refreshSeconds)?o.refreshSeconds:60,
     sync:valid(o.syncSeconds)?o.syncSeconds:120,
     demoTick:valid(o.demoRefreshSeconds)?o.demoRefreshSeconds:valid(o.refreshSeconds)?o.refreshSeconds:1,
     panel:["strip","window","both"].includes(o.panel)?o.panel:"strip"}
@@ -68,7 +69,7 @@ function liveBoard(workflow) {
 }
 function model(state,now) {
   if(state && state.workflow) return liveBoard(state.workflow)
-  if (!state || state.start==null) return {title:"Workflow Progress | /progress-demo",rows:[]}
+  if (!state || state.start==null) return {title:"Workflow Progress | /progress-demo",rows:[],idle:true,hint:state && state.idle==="title"}
   const wall=Math.max(0,(now-state.start)/1000)
   const released=state.resume!=null
   const t=released?Math.min(25,10+Math.max(0,(now-state.resume)/1000)):Math.min(10,wall)
@@ -91,6 +92,9 @@ function model(state,now) {
   const title=waiting?"Waiting "+Math.floor(wall-10)+"s | /progress-continue":t>=25?"Completed | /progress-reset":"Running"
   const boundary=[5,9,10,20,25].find(n=>n>t)
   return {title:"Demo | "+title,rows,total:remaining(rows),next:waiting||!boundary?null:boundary-t}
+}
+function visible(board,options) {
+  return board.rows.length>0 || (Boolean(board.idle) && (options.idle==="title" || (!options.idleConfigured && Boolean(board.hint))))
 }
 function layout(board,options,width) {
   const cols=options.columns.map(c=>Object.assign({},c))
@@ -122,7 +126,7 @@ function layout(board,options,width) {
   lines.push([{text:"Total est. remaining: "+(board.total==null?"Unknown":(board.live?board.total:minutes(board.total))+" min")}])
   return lines
 }
-export {config,remaining,minutes,model,layout}
+export {config,remaining,minutes,model,layout,visible}
 // Clock and timer adapters keep native and terminal refresh behavior identical.
 function connect(options,host) {
   let active=true,busy=false,stopDraw,stopSync

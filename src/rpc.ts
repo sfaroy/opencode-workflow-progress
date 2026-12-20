@@ -6,7 +6,7 @@ export const Progress = Rpc.define({
   id:"workflow-progress",
   methods:{snapshot:{
     input:{type:"object",properties:{sid,action:{type:"string",enum:["demo","continue","reset","refresh"]}},required:["sid"],additionalProperties:false},
-    output:{type:"object",properties:{now:{type:"number"},start:timestamp,resume:timestamp,workflow:workflowSchema},required:["now","start","resume"],additionalProperties:false}
+    output:{type:"object",properties:{now:{type:"number"},start:timestamp,resume:timestamp,workflow:workflowSchema,idle:{type:"string",enum:["title"]}},required:["now","start","resume"],additionalProperties:false}
   }},
   events:{changed:{schema:{type:"object",properties:{sid},required:["sid"]}}}
 })

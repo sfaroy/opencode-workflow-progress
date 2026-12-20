@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/solid */
 import { Plugin } from "@opencode/plugin/tui"
-import { createEffect, createSignal, onCleanup, For } from "solid-js"
+import { createEffect, createSignal, onCleanup, For, Show } from "solid-js"
 import { useTerminalDimensions } from "@opentui/solid"
 import { Progress } from "./rpc.ts"
 import * as model from "./shared.js"
@@ -40,11 +40,13 @@ export default Plugin.define({
         onCleanup(()=>{off();client.close()})
       })
       const color=status=>statusColor(ctx.theme,ctx.themeMode==="dark",status)
-      return <box flexDirection="column" flexShrink={0}>
-        <For each={board().rows.length?model.layout(board(),settings,dimensions().width-(dimensions().width>=120?45:9)):[]}>
-          {line=><text><For each={line}>{cell=><span style={{fg:color(cell.status)}}>{cell.text}</span>}</For></text>}
-        </For>
-      </box>
+      return <Show when={model.visible(board(),settings)}>
+        <box flexDirection="column" flexShrink={0}>
+          <For each={model.layout(board(),settings,dimensions().width-(dimensions().width>=120?45:9))}>
+            {line=><text><For each={line}>{cell=><span style={{fg:color(cell.status)}}>{cell.text}</span>}</For></text>}
+          </For>
+        </box>
+      </Show>
     }
     return ctx.ui.slot({append:"session.composer.top",render:props=><Board sid={props.sessionID}/>})
   }
