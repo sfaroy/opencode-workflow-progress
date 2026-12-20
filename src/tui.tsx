@@ -29,6 +29,7 @@ export default Plugin.define({
       }))
       createEffect(()=>{
         const sid=props.sid
+        paint({title:"",rows:[]})
         const client=model.connect(settings,{
           read:action=>api.snapshot(action?{sid,action}:{sid}),
           now:Date.now,paint,run:f=>void f(),
@@ -40,7 +41,7 @@ export default Plugin.define({
       })
       const color=status=>statusColor(ctx.theme,ctx.themeMode==="dark",status)
       return <box flexDirection="column" flexShrink={0}>
-        <For each={model.layout(board(),settings,dimensions().width-(dimensions().width>=120?45:9))}>
+        <For each={board().rows.length?model.layout(board(),settings,dimensions().width-(dimensions().width>=120?45:9)):[]}>
           {line=><text><For each={line}>{cell=><span style={{fg:color(cell.status)}}>{cell.text}</span>}</For></text>}
         </For>
       </box>

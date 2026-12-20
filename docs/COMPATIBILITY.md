@@ -1,3 +1,35 @@
+# Workflow Progress v0.5.0
+
+## Contract v1
+
+The server registers `workflow_progress` through `ctx.tool.transform` with `options.codemode=false` so the model receives a direct tool. The server takes `context.sessionID` from OpenCode. Each valid call replaces the full in-memory snapshot, emits `changed` for that session and returns `{ok:true, stages:count}` as structured output and JSON text. Invalid input leaves the existing snapshot intact.
+
+- Required fields are a nonblank string `title` and nonempty array `stages`. Each stage requires nonblank strings `id`, `name` and one exact `status` below.
+- Optional stage fields are nonnegative finite numbers `expectedMin`, `elapsedMin`, `remainsMin` and strings `notes`, `workers`.
+- Optional `finish` accepts `activeRemainingMin` (nonnegative finite number) and `expectedFinish` (display string). Extra fields are rejected. See the [example](../README.md#real-workflow-mode).
+
+| Status | Theme role |
+|---|---|
+| PENDING | Muted |
+| RUNNING | Info |
+| DONE | Success |
+| DONE_WITH_CONCERNS | Reviewing purple |
+| NEEDS_CONTEXT | Reviewing purple |
+| BLOCKED | Error |
+| WAITING_USER | Warning |
+
+## Live checks
+
+A local OpenAI-compatible stub sent two synthetic tool requests in a real OpenCode session. The test inspected the direct tool list, both acknowledgments and the rendered 140×40 terminal, including foreground colors for all seven labels. Times below measure stub emission to visible board, excluding model inference.
+
+| Client | Observed result |
+|---|---|
+| Linux TUI 2.5.1 | Idle board hidden. Two pushes rendered in 64 and 44 ms. Demo and reset restored live state. |
+| Linux TUI 2.6.5 | Two pushes rendered in 91 and 81 ms. Desktop manifest discovery passed. |
+| Windows Desktop 1.1.1 with engine 2.6.5 | Light and dark mocked renderer checks only for v0.5.0. Native verification pending. |
+
+Repeat the README example in a fresh session, verify the title, estimated finish and total, then replace the entire stage list. Verify the other session stays empty. Repeat with all seven statuses in light and dark themes.
+
 # Workflow Progress v0.4.1
 
 | Client | Status color verification |

@@ -70,7 +70,7 @@ test("local ticks do not poll, manual refresh fetches, disposal rejects stale wo
 for(const dark of [true,false])test("Desktop commands, colors, routing and snapshots "+(dark?"dark":"light"),async()=>{
   let t=0,board,slot,open=false,routed={id:"a",serverId:"local",directory:"test"}
   let routeChange,job,eventCallback
-  const read=makeReader(()=>t),commands={}
+  const {snapshot:read,tool}=createWorkflow(async()=>{},()=>t),commands={}
   const mod={}
   const local=createRequire(new URL("./gui/init.js",import.meta.url))
   const ui={col:(_,x)=>x,row:(_,x)=>x,text:(text,style)=>({text,style}),hex:x=>x}
@@ -85,7 +85,7 @@ for(const dark of [true,false])test("Desktop commands, colors, routing and snaps
       RpcAsync:async(id,method,input,opts)=>{
         assert.equal(id,"workflow-progress");assert.equal(method,"snapshot")
         assert.equal(opts.directory,"test");assert.equal(opts.server,"local")
-        const value=read(input)
+        const value=await read(input)
         return {ok:true,status:200,json:dark?{output:value}:value}
       }}
   }
@@ -110,6 +110,10 @@ for(const dark of [true,false])test("Desktop commands, colors, routing and snaps
   assert.match(draw()[0][0].text,/progress-demo/)
   routed={...routed,id:"a"};routeChange();await job
   assert.match(await act("reset"),/progress-demo/)
+  await tool.execute({title:"Live",stages:[{id:"1",name:"Resolve",status:"BLOCKED"}]},{sessionID:"a"})
+  eventCallback({data:{sid:"a"}});await job
+  assert.equal(draw()[0][0].text,"Live")
+  assert.equal(draw()[2][2].style.color,"status-danger")
 })
 
 import {statusColor} from "./src/colors.js"
@@ -119,4 +123,77 @@ test("TUI uses nested feedback colors and theme-specific review hues",()=>{
   assert.deepEqual(["Running","Completed","Waiting","Failed","Pending",null,"Reviewing"]
     .map(status=>statusColor(theme,true,status)),[1,2,3,4,5,6,7])
   assert.equal(statusColor(theme,false,"Reviewing"),8)
+})
+
+import {createWorkflow} from "./src/workflow.js"
+const sample={title:"Analysis",stages:[{id:"s1",name:"Read",status:"RUNNING"}]}
+const actor={sessionID:"first"}
+const makeLive=()=>createWorkflow(async()=>{},()=>1000)
+
+test("tool exposes the exact direct name and acknowledges accepted pushes",async()=>{
+  const events=[]
+  const {tool}=createWorkflow(async sid=>events.push(sid))
+  assert.equal(tool.name,"workflow_progress")
+  assert.equal(tool.options.codemode,false)
+  const result=await tool.execute(sample,actor)
+  assert.deepEqual(result.output,{ok:true,stages:1})
+  assert.deepEqual(JSON.parse(result.content),result.output)
+  assert.deepEqual(events,["first"])
+})
+test("invalid snapshots never overwrite accepted data or emit a change",async()=>{
+  const events=[]
+  const {tool,snapshot}=createWorkflow(async sid=>events.push(sid))
+  await tool.execute(sample,actor)
+  const invalid=[{title:" "},{stages:[]},{stages:null},{finish:{activeRemainingMin:-1}},
+    {finish:{expectedFinish:12}},{sid:"other"},...[
+      {id:""},{name:" "},{status:"running"},{expectedMin:-1},{elapsedMin:"2"},
+      {remainsMin:Infinity},{notes:5},{workers:[]}
+    ].map(p=>({stages:[{...sample.stages[0],...p}]}))]
+  for(const patch of invalid) await assert.rejects(tool.execute({...sample,...patch},actor))
+  await assert.rejects(tool.execute({},actor))
+  await assert.rejects(tool.execute(sample,{}))
+  assert.deepEqual(events,["first"])
+  assert.deepEqual((await snapshot({sid:"first"})).workflow,sample)
+})
+test("last complete push wins and sessions never share boards",async()=>{
+  const {tool,snapshot}=makeLive()
+  const other={title:"Other",stages:[...sample.stages,{id:"s2",name:"Final",status:"DONE"}],finish:{activeRemainingMin:0}}
+  await tool.execute(other,actor)
+  assert.equal((await snapshot({sid:"second"})).workflow,undefined)
+  await tool.execute(other,{sessionID:"second"})
+  await tool.execute(sample,actor)
+  assert.deepEqual((await snapshot({sid:"first"})).workflow,sample)
+  assert.deepEqual((await snapshot({sid:"second"})).workflow,other)
+})
+test("demo preview and reset preserve live state, a new push ends preview",async()=>{
+  const {tool,snapshot}=makeLive()
+  const read=action=>snapshot({sid:"first",action})
+  await tool.execute(sample,actor)
+  assert.equal(model(await read("demo"),1000).rows.length,5)
+  assert.deepEqual((await read("reset")).workflow,sample)
+  await read("demo")
+  await tool.execute(sample,actor)
+  assert.deepEqual((await read("refresh")).workflow,sample)
+})
+test("all seven live labels use the requested terminal palette",()=>{
+  const statuses="PENDING RUNNING DONE DONE_WITH_CONCERNS NEEDS_CONTEXT BLOCKED WAITING_USER".split(" ")
+  const stages=statuses.map((status,i)=>({status,id:String(i),name:"Stage "+i}))
+  const board=model({workflow:{title:"Test",stages}},0)
+  const rows=layout(board,config({}),100).slice(2,-1)
+  const theme={text:{muted:"gray",feedback:{info:{base:"blue"},success:{base:"green"},
+    warning:{base:"yellow"},error:{base:"red"}}},hue:{purple:{400:"purple"}}}
+  assert.deepEqual(rows.map(r=>r[2].text.trim()),statuses)
+  assert.deepEqual(rows.map(r=>statusColor(theme,true,r[2].status)),
+    ["gray","blue","green","purple","purple","red","yellow"])
+})
+test("live totals and row minutes come only from the agent and honor column order",()=>{
+  const workflow={...sample,stages:[{...sample.stages[0],expectedMin:15,elapsedMin:0,remainsMin:2.5,notes:"Reading"}],
+    finish:{activeRemainingMin:12,expectedFinish:"14:37"}}
+  const opts=config({columns:["eta","step","elapsed"]})
+  const draw=()=>layout(model({workflow},999999),opts,80)
+  assert.equal(draw()[0][0].text,"Analysis | 14:37")
+  assert.deepEqual(draw()[2].map(c=>c.text.trim()),["2.5","Reading","0"])
+  assert.equal(draw().at(-1)[0].text,"Total est. remaining: 12 min")
+  delete workflow.finish
+  assert.match(draw().at(-1)[0].text,/Unknown/)
 })

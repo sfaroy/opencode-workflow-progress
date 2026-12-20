@@ -27,7 +27,7 @@ module.exports=plugin.defineWindow(ctx=>{
   }
   ctx.AddSlot({id:"strip",at:"window.bottom",render:(view,p)=>{
     changed.Version()
-    return strip && p.sessionId?render(view,p):null
+    return strip && board.rows.length>0 && p.sessionId?render(view,p):null
   }})
   ctx.AddWindow({id:"board",title:"Workflow Progress",width:740,height:260,resizable:true,render})
   ctx.AddCommand({id:"window",title:"Workflow Progress: Toggle window",run:()=>{

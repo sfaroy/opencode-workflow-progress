@@ -1,16 +1,18 @@
 import { Plugin } from "@opencode/plugin"
 import { Progress } from "./rpc.ts"
-import { makeReader } from "./demo.js"
+import { createWorkflow } from "./workflow.js"
+
 export default Plugin.define({
   id:"workflow-progress",
   async setup(ctx) {
-    const read=makeReader()
-    const registration=await ctx.rpc.register(Progress,{snapshot:async input=>{
-      const result=read(input)
-      if(input.action && input.action!=="refresh")
-        await registration.events.emit("changed",{sid:input.sid}).catch(()=>{})
-      return result
-    }})
-    return ()=>registration.dispose()
+    const workflow=createWorkflow(sid=>rpc.events.emit("changed",{sid}))
+    const rpc=await ctx.rpc.register(Progress,{snapshot:workflow.snapshot})
+    try {
+      const tools=await ctx.tool.transform(editor=>editor.add(workflow.tool))
+      return async ()=>{try {await tools.dispose()} finally {await rpc.dispose()}}
+    } catch(error) {
+      await rpc.dispose()
+      throw error
+    }
   }
 })

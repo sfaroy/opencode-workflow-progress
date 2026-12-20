@@ -47,7 +47,27 @@ function minutes(sec) {
   if (sec===0) return "0"
   return sec<0.6?"<0.01":(sec/60).toFixed(2)
 }
+const tones={
+  PENDING:"Pending",RUNNING:"Running",DONE:"Completed",DONE_WITH_CONCERNS:"Reviewing",
+  NEEDS_CONTEXT:"Reviewing",BLOCKED:"Failed",WAITING_USER:"Waiting"
+}
+function clean(s) {
+  return String(s).replace(/[\x00-\x1f\x7f-\x9f]/g," ")
+}
+function liveBoard(workflow) {
+  const finish=workflow.finish || {}
+  return {
+    live:true,
+    title:clean(workflow.title)+(finish.expectedFinish?" | "+clean(finish.expectedFinish):""),
+    total:finish.activeRemainingMin,
+    rows:workflow.stages.map(s=>({
+      id:s.id,name:clean(s.name),status:s.status,tone:tones[s.status],
+      elapsed:s.elapsedMin,eta:s.remainsMin,step:clean(s.notes || s.workers || "—")
+    }))
+  }
+}
 function model(state,now) {
+  if(state && state.workflow) return liveBoard(state.workflow)
   if (!state || state.start==null) return {title:"Workflow Progress | /progress-demo",rows:[]}
   const wall=Math.max(0,(now-state.start)/1000)
   const released=state.resume!=null
@@ -74,6 +94,8 @@ function model(state,now) {
 }
 function layout(board,options,width) {
   const cols=options.columns.map(c=>Object.assign({},c))
+  const status=cols.find(c=>c.id==="status")
+  if(board.live && status) status.width=Math.max(status.width,18)
   let extra=cols.reduce((n,c)=>n+c.width+1,0)-width
   for (const id of ["step","name","elapsed","eta"]) {
     const c=cols.find(x=>x.id===id)
@@ -94,10 +116,10 @@ function layout(board,options,width) {
   if(!board.rows.length) return lines
   lines.push(cols.map(c=>({text:cell(c.width<c.label.length && ["elapsed","eta"].includes(c.id)?(c.id==="eta"?"ETA m":"Time m"):c.label,c.width)})))
   for (const r of board.rows) lines.push(cols.map(c=>({
-    text:cell(["elapsed","eta"].includes(c.id)?minutes(r[c.id]):r[c.id],c.width),
-    status:c.id==="status"?r.status:null
+    text:cell(["elapsed","eta"].includes(c.id)?(board.live?(r[c.id] ?? "—"):minutes(r[c.id])):r[c.id],c.width),
+    status:c.id==="status"?(r.tone||r.status):null
   })))
-  lines.push([{text:"Total est. remaining: "+(board.total==null?"Unknown":minutes(board.total)+" min")}])
+  lines.push([{text:"Total est. remaining: "+(board.total==null?"Unknown":(board.live?board.total:minutes(board.total))+" min")}])
   return lines
 }
 export {config,remaining,minutes,model,layout}
