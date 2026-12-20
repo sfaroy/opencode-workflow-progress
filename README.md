@@ -1,6 +1,6 @@
 # OpenCode Workflow Progress
 
-Workflow Progress v0.4 displays a simulated workflow above the OpenCode TUI prompt or in a Desktop strip and movable window. You can keep typing while the table updates. This release covers the demo and display layer. [Issue #5](https://github.com/sfaroy/opencode-workflow-progress/issues/5) tracks future integration with real workflows.
+Workflow Progress v0.4.1 displays a simulated workflow above the OpenCode TUI prompt or in a Desktop strip and movable window. You can keep typing while the table updates. This release covers the demo and display layer. [Issue #5](https://github.com/sfaroy/opencode-workflow-progress/issues/5) tracks future integration with real workflows.
 
 ## Install or upgrade
 
@@ -77,7 +77,7 @@ Use the object form of the plugin entry. Substitute your own path. This example 
 
 ## Verification and development
 
-The demo flow passed on Linux OpenCode TUI 2.5.1 before a color fix. Final TUI colors have offline tests only. The 2.6.5 engine was checked on Linux for RPC and Desktop manifest discovery. Desktop rendering and commands are covered by mocked tests. Native Windows v0.4 still needs a manual check. [Earlier compatibility notes](docs/COMPATIBILITY.md) describe v0.3.
+A local tester verified the inline status color fix on Linux OpenCode TUI 2.5.1. The 2.6.5 engine was checked on Linux for RPC and Desktop manifest discovery. Desktop rendering and commands are covered by mocked tests. Windows Desktop colors were confirmed on v0.4.0. The patch has not been retested on Windows. [Earlier compatibility notes](docs/COMPATIBILITY.md) describe v0.3.
 
 Use Node 22+ for tests. Edit the shared logic in gui/model.js and gui/controller.js, then run `node generate.mjs` to update the TUI ES module. The generated file ships in the repository because Desktop uses CommonJS and the TUI loader needs ES modules.
 

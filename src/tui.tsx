@@ -41,7 +41,7 @@ export default Plugin.define({
       const color=status=>statusColor(ctx.theme,ctx.themeMode==="dark",status)
       return <box flexDirection="column" flexShrink={0}>
         <For each={model.layout(board(),settings,dimensions().width-(dimensions().width>=120?45:9))}>
-          {line=><text><For each={line}>{cell=><span fg={color(cell.status)}>{cell.text}</span>}</For></text>}
+          {line=><text><For each={line}>{cell=><span style={{fg:color(cell.status)}}>{cell.text}</span>}</For></text>}
         </For>
       </box>
     }

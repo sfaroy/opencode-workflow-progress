@@ -1,3 +1,20 @@
+# Workflow Progress v0.4.1
+
+| Client | Status color verification |
+|---|---|
+| Linux TUI 2.5.1 | Local tester verified all six status colors with the v0.4.1 fix |
+| TUI 2.6.x | Inline colors unverified |
+| Windows Desktop 1.1.1 with engine 2.6.5 | Colors confirmed on v0.4.0. Separate renderer unchanged, patch not retested on Windows |
+
+In TUI 2.5.1, inline `<span>` ignores direct `fg`. Use `style={{fg: color}}`. Standalone `<text fg={color}>` worked in the same session.
+
+## Manual check for each TUI version
+
+1. Open a session and run `/progress-demo`. Check that Running, Pending and Completed are distinguishable.
+2. At the approval pause, check Waiting. Run `/progress-continue` and check Reviewing during integration.
+3. Repeat in light and dark themes. Use a separate local probe for Failed, which the demo does not trigger.
+4. Record the engine version and visual result. Unit tests check token selection only.
+
 # Baseline verification history
 
 This document records the v0.3 prototype. See the [current guide](../README.md) for v0.4 names, configuration and testing.
