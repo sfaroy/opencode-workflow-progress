@@ -1,0 +1,5 @@
+id = "workflowlab"
+name = "Workflow Lab"
+version = "0.3.0"
+contract = "1.22"
+capabilities = ["windows", "server-rpc"]
